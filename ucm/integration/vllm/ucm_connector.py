@@ -1828,6 +1828,10 @@ class UCMDirectConnector(KVConnectorBase_V1):
         self._pending_dump_tasks: list[PendingDumpTask] = []
         self._last_reported_unhealthy_layers: set[str] = set()
         self._bypassed_layers: set[str] = set()
+        # use_prefetch gates request-level async loading (submit KV loads
+        # right after HBM allocation, resume the request once loads finish).
+        # Direct-mode connectors load synchronously unless this is set.
+        self.use_prefetch = bool(self.launch_config.get("use_prefetch", False))
         # Scheduler-side plans waiting to be included in connector metadata.
         self._pending_async_load_dispatches: dict[str, RequestDispatchMeta] = {}
         # Scheduler-side requests whose external load has already been dispatched.
@@ -2551,7 +2555,11 @@ class UCMDirectConnector(KVConnectorBase_V1):
             token_processed=hbm_hit_block_num * self.block_size + external_hit_tokens,
         )
 
-        load_async = not self.use_layerwise and external_hit_tokens > 0
+        load_async = (
+            self.use_prefetch
+            and not self.use_layerwise
+            and external_hit_tokens > 0
+        )
         return external_hit_tokens, load_async
 
     def update_state_after_alloc(
@@ -2572,6 +2580,10 @@ class UCMDirectConnector(KVConnectorBase_V1):
             ):
                 req_meta.total_hit_block_num = req_meta.hbm_hit_block_num
                 req_meta.token_processed = req_meta.hbm_hit_block_num * self.block_size
+            return
+        if not self.use_prefetch:
+            # Sync loads follow the regular scheduling path; only the
+            # rejected-lookup bookkeeping above is needed here.
             return
         if req_meta is None:
             raise RuntimeError(
@@ -4220,7 +4232,8 @@ class UCMConnector(KVConnectorBase_V1, SupportsHMA):
             return
         if not load_async:
             raise RuntimeError(
-                "kv_load_failure_policy='recompute' requires async KV loading. "
+                "kv_load_failure_policy='recompute' requires async KV loading "
+                "(set use_prefetch=true). "
                 "Use kv_load_failure_policy='fail' for LayerWise, Lite or monitor mode."
             )
 
@@ -4239,6 +4252,26 @@ class UCMConnector(KVConnectorBase_V1, SupportsHMA):
                 "Multi-group KV cache recompute requires FAWA or HLA Direct "
                 "with request-level failed_recving support. "
                 "Use the default kv_load_failure_policy='fail'."
+            )
+
+    def _warn_ignored_transfer_options(self, family: str) -> None:
+        """Warn when Lite/monitor paths bypass the shared admission checks.
+
+        Lite and monitor connectors do not run ``UCMDirectConnector.__init__``
+        and have a fixed whole-block mode, so both transfer options are
+        unsupported there.
+        """
+        launch_config = self.launch_config or {}
+        if launch_config.get("use_layerwise"):
+            logger.warning(
+                "Layerwise transfer is not supported by %s; "
+                "ignoring use_layerwise=true.",
+                family,
+            )
+        if launch_config.get("use_prefetch"):
+            logger.warning(
+                "use_prefetch is not supported by %s; ignoring use_prefetch=true.",
+                family,
             )
 
     def __init__(
@@ -4305,6 +4338,7 @@ class UCMConnector(KVConnectorBase_V1, SupportsHMA):
                 self.connector = UCMHLALiteConnector(vllm_config, role, kv_cache_config)
             else:
                 self.connector = UCMLiteConnector(vllm_config, role, kv_cache_config)
+            self._warn_ignored_transfer_options("Lite connectors")
             return
 
         use_inference_duration_monitor = (
@@ -4321,6 +4355,7 @@ class UCMConnector(KVConnectorBase_V1, SupportsHMA):
             self.connector = UCMInferenceDurationMonitorConnector(
                 vllm_config, role, kv_cache_config
             )
+            self._warn_ignored_transfer_options("the inference duration monitor")
             return
 
         from ucm.integration.vllm.hla_connector import (
@@ -4347,6 +4382,12 @@ class UCMConnector(KVConnectorBase_V1, SupportsHMA):
 
         use_layerwise = (
             self.launch_config.get("use_layerwise", True)
+            if self.launch_config is not None
+            else False
+        )
+
+        use_prefetch = (
+            self.launch_config.get("use_prefetch", False)
             if self.launch_config is not None
             else False
         )
@@ -4401,17 +4442,41 @@ class UCMConnector(KVConnectorBase_V1, SupportsHMA):
             vllm_config,
             kv_cache_config,
             # FAWA and HLA Direct may be selected even with use_layerwise=True.
-            load_async=connector_cls
-            in (
-                UCMDirectConnector,
-                UCMMockConnector,
-                UCMFAWAConnector,
-                UCMHybridLinearAttentionConnector,
-            )
-            or (connector_cls is UCMCPConnector and not use_layerwise),
+            # Request-async loading itself now requires use_prefetch.
+            load_async=use_prefetch
+            and (
+                connector_cls
+                in (
+                    UCMDirectConnector,
+                    UCMMockConnector,
+                    UCMFAWAConnector,
+                    UCMHybridLinearAttentionConnector,
+                )
+                or (connector_cls is UCMCPConnector and not use_layerwise)
+            ),
             request_level=getattr(connector_cls, "supports_failed_recving", False),
         )
         self.connector = connector_cls(vllm_config, role, kv_cache_config)
+        # Warn when an explicitly requested transfer option cannot be honored
+        # by the selected connector. FAWA and the hit-ratio Mock keep a fixed
+        # whole-block mode; layerwise mode has no request-level async loads.
+        launch_config = self.launch_config or {}
+        if launch_config.get("use_layerwise") and connector_cls in (
+            UCMFAWAConnector,
+            UCMMockConnector,
+        ):
+            logger.warning(
+                "Layerwise transfer is not supported by %s; "
+                "ignoring use_layerwise=true.",
+                connector_cls.__name__,
+            )
+        if launch_config.get("use_prefetch") and getattr(
+            self.connector, "use_layerwise", False
+        ):
+            logger.warning(
+                "use_prefetch is not supported in layerwise mode; "
+                "ignoring use_prefetch=true.",
+            )
 
     @property
     def requires_kv_delivery(self) -> bool:

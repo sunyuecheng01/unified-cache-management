@@ -1244,6 +1244,8 @@ def state_connector(hla):
     connector._pending_hla_loads = {}
     connector._failed_hla_loads = set()
     connector._finished_async_load_req_ids = set()
+    # These tests exercise the request-async load dispatch path.
+    connector.use_prefetch = True
     return connector
 
 
@@ -3005,6 +3007,7 @@ def test_get_num_new_matched_tokens_partial_is_opt_in(hla, partial_enabled):
     connector.is_mla = True
     connector.tp_size = 1
     connector.use_layerwise = False
+    connector.use_prefetch = True
     connector._prefetch_direct_hit_key_hotness = MagicMock()
     connector.requests_meta = {}
 
