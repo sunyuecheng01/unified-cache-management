@@ -1315,7 +1315,7 @@
 
             在单机 8 卡 Ascend A5（950PR 或 950DT）上部署 `GLM-5.3-w4a4c8-mxfp4`，采用 TP8 + EP。服务名为 `glm`。
 
-            <h3>1. 启动 Docker 容器</h3>
+            ## 1. 启动 Docker 容器
 
             在安装了 Ascend Docker Runtime 的宿主机上，将 `MODEL_PATH` 设为本地权重目录，将 `IMAGE` 替换为包含 UCM 和 vLLM-Ascend v0.35.0rc1 的 A5 镜像地址。
 
@@ -1344,7 +1344,7 @@
                 "$IMAGE"
             ```
 
-            <h3>2. 配置 UCM</h3>
+            ## 2. 配置 UCM
 
             在容器内创建配置文件，按缓存盘可用空间调整 `posix_capacity_gb`。
 
@@ -1361,7 +1361,7 @@
             EOF
             ```
 
-            <h3>3. 启动在线服务</h3>
+            ## 3. 启动在线服务
 
             在同一容器内执行以下命令。
 
@@ -1411,7 +1411,7 @@
                 2>&1 | tee "$LOG_FILE"
             ```
 
-            <h3>4. 调用 API</h3>
+            ## 4. 调用 API
 
             服务就绪后，在宿主机另开终端，检查服务状态并发送请求。
 
@@ -1709,7 +1709,7 @@
 
             在单机 8 卡 Ascend A5（950PR 或 950DT）上部署 `GLM-5.3-Flash-w8a8-mxfp8`，采用 TP8 + EP。服务名为 `glm`。
 
-            <h3>1. 启动 Docker 容器</h3>
+            ## 1. 启动 Docker 容器
 
             在安装了 Ascend Docker Runtime 的宿主机上，将 `MODEL_PATH` 设为本地权重目录，将 `IMAGE` 替换为包含 UCM 和 vLLM-Ascend v0.35.0rc1 的 A5 镜像地址。
 
@@ -1738,7 +1738,7 @@
                 "$IMAGE"
             ```
 
-            <h3>2. 配置 UCM</h3>
+            ## 2. 配置 UCM
 
             在容器内创建配置文件，按缓存盘可用空间调整 `posix_capacity_gb`。
 
@@ -1755,7 +1755,7 @@
             EOF
             ```
 
-            <h3>3. 启动在线服务</h3>
+            ## 3. 启动在线服务
 
             在同一容器内执行以下命令。
 
@@ -1798,7 +1798,7 @@
                 2>&1 | tee "$LOG_FILE"
             ```
 
-            <h3>4. 调用 API</h3>
+            ## 4. 调用 API
 
             服务就绪后，在宿主机另开终端，检查服务状态并发送请求。
 

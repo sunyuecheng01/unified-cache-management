@@ -1315,7 +1315,7 @@
 
             Deploy `GLM-5.3-w4a4c8-mxfp4` on a single Ascend A5 host (eight 950PR or 950DT devices) using TP8 + EP. The service name is `glm`.
 
-            <h3>1. Start the Docker container</h3>
+            ## 1. Start the Docker container
 
             On a host with Ascend Docker Runtime, set `MODEL_PATH` to the local weights directory and `IMAGE` to an A5 image containing UCM and vLLM-Ascend v0.35.0rc1.
 
@@ -1344,7 +1344,7 @@
                 "$IMAGE"
             ```
 
-            <h3>2. Configure UCM</h3>
+            ## 2. Configure UCM
 
             Create the configuration file inside the container. Adjust `posix_capacity_gb` to fit the available disk space.
 
@@ -1361,7 +1361,7 @@
             EOF
             ```
 
-            <h3>3. Launch the service</h3>
+            ## 3. Launch the service
 
             Run the following command in the same container.
 
@@ -1411,7 +1411,7 @@
                 2>&1 | tee "$LOG_FILE"
             ```
 
-            <h3>4. Call the API</h3>
+            ## 4. Call the API
 
             Once the service is ready, open another terminal on the host to check its health and send a request.
 
@@ -1709,7 +1709,7 @@
 
             Deploy `GLM-5.3-Flash-w8a8-mxfp8` on a single Ascend A5 host (eight 950PR or 950DT devices) using TP8 + EP. The service name is `glm`.
 
-            <h3>1. Start the Docker container</h3>
+            ## 1. Start the Docker container
 
             On a host with Ascend Docker Runtime, set `MODEL_PATH` to the local weights directory and `IMAGE` to an A5 image containing UCM and vLLM-Ascend v0.35.0rc1.
 
@@ -1738,7 +1738,7 @@
                 "$IMAGE"
             ```
 
-            <h3>2. Configure UCM</h3>
+            ## 2. Configure UCM
 
             Create the configuration file inside the container. Adjust `posix_capacity_gb` to fit the available disk space.
 
@@ -1755,7 +1755,7 @@
             EOF
             ```
 
-            <h3>3. Launch the service</h3>
+            ## 3. Launch the service
 
             Run the following command in the same container.
 
@@ -1798,7 +1798,7 @@
                 2>&1 | tee "$LOG_FILE"
             ```
 
-            <h3>4. Call the API</h3>
+            ## 4. Call the API
 
             Once the service is ready, open another terminal on the host to check its health and send a request.
 
