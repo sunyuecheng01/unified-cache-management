@@ -100,10 +100,11 @@ def build_dispatch_plans(
 ) -> tuple[UCMDispatchPlan, ...]:
     """Build FA/WA plans and State load plans for one token range.
 
-    FA covers every complete UCM chunk the range touches; WA covers only the
-    newest complete boundary. State loads restore that restore boundary's UCM
-    chunk into both the running block and imported checkpoint. State dumps are
-    built separately from the engine's exact ``boundary_state_offloads``.
+    FA covers every complete UCM chunk in the range. Dump a WA tail for each
+    such chunk, but load only the tail at the final matched boundary.
+    State loads restore the chunk at that boundary into both the running
+    block and the imported checkpoint. State dump plans are built separately
+    from the engine's exact ``boundary_state_offloads``.
     """
     if token_end <= token_start:
         return ()
@@ -138,7 +139,7 @@ def build_dispatch_plans(
 
         start_chunk_index = (
             end_chunk_index - 1
-            if restore_policy is RestorePolicy.WA
+            if is_load and restore_policy is RestorePolicy.WA
             else first_chunk_index
         )
         plans.append(
@@ -260,10 +261,10 @@ def _select_attention_block_ids(
     """Select one FA/WA group's vLLM block IDs in block-major chunk order.
 
     Every window spans ``blocks_per_chunk`` vLLM blocks ending at the block
-    containing the window's last token: chunk ``k`` ends at
-    ``(k + 1) * chunk_size - 1`` (for WA, ``start_chunk_index`` is already
-    ``end_chunk_index - 1``). Parse-time chunk/tail and divisibility checks
-    keep the resulting table indices valid.
+    containing the last token of chunk ``k``, at ``(k + 1) * chunk_size - 1``.
+    For WA loads only, the caller narrows the range to the last matched
+    chunk. Parse-time chunk/tail and divisibility checks keep the resulting
+    table indices valid.
     """
     chunk_size = spec.chunk_size
     blocks_per_chunk = spec.blocks_per_chunk[group.group_id]
