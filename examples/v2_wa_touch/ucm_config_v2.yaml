@@ -1,0 +1,13 @@
+chunk_size: 512
+use_prefetch: false
+load_tokens_threshold: 0
+
+ucm_connectors:
+  - ucm_connector_name: "UCMConnectorV2"
+    ucm_connector_config:
+      store_pipeline: "Cache|Posix"
+      cache_buffer_capacity_gb: 128
+      storage_backends: "/workspace/wa-touch-cache"
+      posix_capacity_gb: 1024
+      posix_io_engine: "psync"
+      posix_hotness_enable: true
